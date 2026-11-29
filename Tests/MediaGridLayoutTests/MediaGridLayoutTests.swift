@@ -14,18 +14,37 @@ private struct CGSize: HasAspectRatio, Equatable, CustomStringConvertible {
     }
 }
 
-@Test func returnsNilWhenZeroOrOneMedia() {
-    #expect(layout.generate([CGSize]()) == nil)
-    #expect(layout.generate([CGSize(width: 100, height: 100)]) == nil)
+@Test func singleTile() {
+    let result = layout.generate([CGSize(width: 100, height: 156)])
+    #expect(
+        result == MediaLayoutResult(
+            width: 1000,
+            height: 1559,
+            columnSizes: [1000],
+            rowSizes: [1559],
+            tiles: [
+                .init(element: CGSize(width: 100, height: 156), colSpan: 1, rowSpan: 1, startCol: 0, startRow: 0),
+            ]
+        )
+    )
+    #expect(
+        result.computeTilePlacement(
+            bounds: Rectangle(x: 10, y: 20, width: 400, height: 300),
+            gap: 2
+        ) == [
+            Rectangle(x: 10, y: 20, width: 400, height: 300)
+        ]
+    )
 }
 
 @Test func squareSizesOnly() {
+    let result = layout.generate([
+        CGSize(width: 100, height: 100),
+        CGSize(width: 200, height: 200),
+        CGSize(width: 300, height: 300),
+    ])
     #expect(
-        layout.generate([
-            CGSize(width: 100, height: 100),
-            CGSize(width: 200, height: 200),
-            CGSize(width: 300, height: 300),
-        ]) == MediaLayoutResult(
+        result == MediaLayoutResult(
             width: 1000,
             height: 1501,
             columnSizes: [499, 501],
@@ -37,6 +56,16 @@ private struct CGSize: HasAspectRatio, Equatable, CustomStringConvertible {
             ],
         )
     )
+    #expect(
+        result.computeTilePlacement(
+            bounds: Rectangle(x: 10, y: 20, width: 400, height: 300),
+            gap: 5
+        ) == [
+            Rectangle(x: 10, y: 20, width: 400, height: 197.5),
+            Rectangle(x: 10, y: 222.5, width: 197.5, height: 97.5),
+            Rectangle(x: 212.5, y: 222.5, width: 197.5, height: 97.5),
+        ]
+    )
 }
 
 @Test func oneAboveTwoSmallerOnes() {
@@ -46,12 +75,13 @@ private struct CGSize: HasAspectRatio, Equatable, CustomStringConvertible {
         minHeight: 160,
         gap: 1,
     )
+    let result = layout.generate([
+        CGSize(width: 60, height: 20),
+        CGSize(width: 30, height: 20),
+        CGSize(width: 20, height: 20),
+    ])
     #expect(
-        layout.generate([
-            CGSize(width: 60, height: 20),
-            CGSize(width: 30, height: 20),
-            CGSize(width: 20, height: 20),
-        ]) == MediaLayoutResult(
+        result == MediaLayoutResult(
             width: 320,
             height: 214,
             columnSizes: [160, 160],
@@ -63,21 +93,32 @@ private struct CGSize: HasAspectRatio, Equatable, CustomStringConvertible {
             ],
         )
     )
+    #expect(
+        result.computeTilePlacement(
+            bounds: Rectangle(x: 10, y: 20, width: 400, height: 300),
+            gap: 4
+        ) == [
+            Rectangle(x: 10, y: 20, width: 400, height: 148),
+            Rectangle(x: 10, y: 172, width: 198, height: 147),
+            Rectangle(x: 212, y: 172, width: 198, height: 147),
+        ]
+    )
 }
 
 @Test func nineItems() {
+    let result = layout.generate([
+        CGSize(width: 100, height: 200),
+        CGSize(width: 200, height: 100),
+        CGSize(width: 300, height: 300),
+        CGSize(width: 150, height: 200),
+        CGSize(width: 10, height: 100),
+        CGSize(width: 10, height: 10),
+        CGSize(width: 250, height: 200),
+        CGSize(width: 33, height: 100),
+        CGSize(width: 160, height: 90),
+    ])
     #expect(
-        layout.generate([
-            CGSize(width: 100, height: 200),
-            CGSize(width: 200, height: 100),
-            CGSize(width: 300, height: 300),
-            CGSize(width: 150, height: 200),
-            CGSize(width: 10, height: 100),
-            CGSize(width: 10, height: 10),
-            CGSize(width: 250, height: 200),
-            CGSize(width: 33, height: 100),
-            CGSize(width: 160, height: 90),
-        ]) == MediaLayoutResult(
+        result == MediaLayoutResult(
             width: 1000,
             height: 864,
             columnSizes: [87, 174, 49, 125, 130, 78, 174, 183],
@@ -94,6 +135,23 @@ private struct CGSize: HasAspectRatio, Equatable, CustomStringConvertible {
                 .init(element: CGSize(width: 160, height: 90), colSpan: 5, rowSpan: 1, startCol: 3, startRow: 1, width: 690)
             ],
         )
+    )
+
+    #expect(
+        result.computeTilePlacement(
+            bounds: Rectangle(x: 10, y: 20, width: 400, height: 300),
+            gap: 4
+        ) == [
+            Rectangle(x: 10, y: 20, width: 33, height: 58),
+            Rectangle(x: 47, y: 20, width: 66, height: 58),
+            Rectangle(x: 117, y: 20, width: 66, height: 58),
+            Rectangle(x: 187, y: 20, width: 48, height: 58),
+            Rectangle(x: 239, y: 20, width: 27, height: 58),
+            Rectangle(x: 270, y: 20, width: 66, height: 58),
+            Rectangle(x: 340, y: 20, width: 71, height: 58),
+            Rectangle(x: 10, y: 82, width: 123, height: 237),
+            Rectangle(x: 137, y: 82, width: 274, height: 237),
+        ]
     )
 }
 

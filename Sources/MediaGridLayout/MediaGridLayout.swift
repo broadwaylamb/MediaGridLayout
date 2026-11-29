@@ -98,10 +98,8 @@ public struct MediaLayout: Sendable {
     @inlinable
     public func generate<C : Collection>(
         _ elements: C
-    ) -> MediaLayoutResult<C.Element>? where C.Element: HasAspectRatio {
-        if elements.count < 2 {
-            return nil
-        }
+    ) -> MediaLayoutResult<C.Element> where C.Element: HasAspectRatio {
+        precondition(!elements.isEmpty, "The input is empty")
 
         var ratios: [Double] = []
         var allAreWide = true
@@ -136,6 +134,16 @@ public struct MediaLayout: Sendable {
         }
 
         switch elements.count {
+        case 1:
+            return MediaLayoutResult(
+                width: Int(maxWidth),
+                height: Int(maxWidth / avgRatio),
+                columnSizes: [Int(maxWidth)],
+                rowSizes: [Int(maxWidth / avgRatio)],
+                tiles: [
+                    tile(colSpan: 1, rowSpan: 1, startCol: 0, startRow: 0),
+                ],
+            )
         case 2:
             if allAreWide && avgRatio > 1.4 * maxRatio && abs(ratios[1] - ratios[0]) < 0.2 {
                 // Two wide attachments, one above the other
@@ -413,5 +421,70 @@ public struct MediaLayout: Sendable {
         margin: Double,
     ) -> Double where Ratios.Element == Double {
         return (width - (Double(ratios.count) - 1.0) * margin) / ratios.reduce(0.0, +)
+    }
+}
+
+public struct Rectangle: Hashable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+
+    public init(x: Double, y: Double, width: Double, height: Double) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+    }
+}
+
+extension MediaLayoutResult {
+    public func computeTilePlacement(
+        bounds: Rectangle,
+        gap: Double,
+    ) -> [Rectangle] {
+        var columnStarts: [Double] = []
+        columnStarts.reserveCapacity(columnSizes.count)
+        var columnEnds: [Double] = []
+        columnEnds.reserveCapacity(columnSizes.count)
+        var rowStarts: [Double] = []
+        rowStarts.reserveCapacity(rowSizes.count)
+        var rowEnds: [Double] = []
+        rowEnds.reserveCapacity(rowSizes.count)
+        var offset: Double = bounds.x
+        let columnLastIndex = columnSizes.endIndex - 1
+        for (i, colSize) in columnSizes.enumerated() {
+            columnStarts.append(offset)
+            let gapAdjustment = columnLastIndex == 0
+                ? 0
+                : (i == 0 || i == columnLastIndex ? gap / 2 : gap)
+            offset += (Double(colSize) / Double(width) * bounds.width)
+                .rounded() - gapAdjustment
+            columnEnds.append(offset)
+            offset += gap
+        }
+        offset = bounds.y
+        let rowLastIndex = rowSizes.endIndex - 1
+        for (i, rowSize) in rowSizes.enumerated() {
+            rowStarts.append(offset)
+            let gapAdjustment = rowLastIndex == 0
+                ? 0
+                : (i == 0 || i == rowLastIndex ? gap / 2 : gap)
+            offset += (Double(rowSize) / Double(height) * bounds.height)
+                .rounded() - gapAdjustment
+            rowEnds.append(offset)
+            offset += gap
+        }
+
+        return tiles.map { tile in
+            let x = columnStarts[tile.startCol]
+            let y = rowStarts[tile.startRow]
+            return Rectangle(
+                x: x,
+                y: y,
+                width: columnEnds[tile.startCol + tile.colSpan - 1] - x,
+                height: rowEnds[tile.startRow + tile.rowSpan - 1] - y,
+            )
+        }
     }
 }
